@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>年度悬疑大作：谁动了我的蛋糕？</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&display=swap');
+        body { font-family: 'Noto Sans SC', sans-serif; background-color: #1a1a1a; color: white; overflow: hidden; }
+        .animate-shake { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake { 10%, 90% { transform: translate3d(-1px, 0, 0); } 20%, 80% { transform: translate3d(2px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-4px, 0, 0); } 40%, 60% { transform: translate3d(4px, 0, 0); } }
+        .crt-overlay {
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+        .retro-text { text-shadow: 2px 2px 0px #ff0000; }
+        /* Scrollbar hide */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .typing-cursor::after { content: '|'; animation: blink 1s step-start infinite; }
+        @keyframes blink { 50% { opacity: 0; } }
+    </style>
+</head>
+<body>
+    <div id="root" class="h-screen w-screen max-w-md mx-auto bg-gray-900 relative shadow-2xl overflow-hidden"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- 内置图标组件 (移除外部依赖，确保稳定性) ---
+        const IconBase = ({ children, size = 24, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                {children}
+            </svg>
+        );
+
+        const Camera = (props) => <IconBase {...props}><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></IconBase>;
+        const MessageCircle = (props) => <IconBase {...props}><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></IconBase>;
+        const User = (props) => <IconBase {...props}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></IconBase>;
+        const Play = (props) => <IconBase {...props}><polygon points="5 3 19 12 5 21 5 3"/></IconBase>;
+        const Pause = (props) => <IconBase {...props}><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></IconBase>;
+        const Gift = (props) => <IconBase {...props}><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></IconBase>;
+        const Cat = (props) => <IconBase {...props}><path d="M12 5c2.97 0 5.81 1.25 7.7 3.3L21.5 6.5a1 1 0 0 1 1.4 1.4l-1.3 1.3c-.23.24-.47.46-.72.68.75 1.28 1.18 2.76 1.18 4.34 0 5.52-4.48 10-10 10S2.12 19.24 2.12 13.72c0-1.58.43-3.06 1.18-4.34-.25-.22-.49-.44-.72-.68l-1.3-1.3a1 1 0 0 1 1.4-1.4L4.3 8.3c1.89-2.05 4.73-3.3 7.7-3.3z"/><path d="M9 13h.01"/><path d="M15 13h.01"/><path d="M10 17c.5 1 2.5 1 3 0"/></IconBase>;
+        const Fingerprint = (props) => <IconBase {...props}><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M15.4 11a3.3 3.3 0 0 0-6.1 0"/><path d="M10.2 17c.2.64.44 1 .53 1"/><path d="M19.6 14.5a7.7 7.7 0 0 0-1.2-4.1"/><path d="M7 21c.5-1.5.7-3.2 1.2-5"/><path d="M12 2a10 10 0 0 1 7.9 4.1"/><path d="M2 12c0-5.5 4.5-10 10-10"/><path d="M4.8 15.6c.7-1.4 1.7-2.7 2.8-3.7"/><path d="M16.5 19.6c1.1-.7 2-1.7 2.6-2.9"/></IconBase>;
+        const ChevronRight = (props) => <IconBase {...props}><path d="m9 18 6-6-6-6"/></IconBase>;
+        const AlertTriangle = (props) => <IconBase {...props}><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></IconBase>;
+
+
+        // --- 游戏数据配置 (可以在这里修改文案) ---
+        const GAME_DATA = {
+            friendName: "郝聪明",
+            suspects: ["小李", "小甄", "NPC阿强"],
+            chatLog: [
+                { id: 1, user: "小李", text: "我就问一句，蛋糕是不是昨晚被@郝聪明 偷吃的？", isMe: false },
+                { id: 2, user: "小甄", text: "肯定是！他上次还偷吃我薯片！", isMe: false },
+                { id: 3, user: "NPC阿强", text: "[图片] 昨晚他看蛋糕的眼神不对劲...", isMe: false },
+                { id: 4, user: "我 (侦探)", text: "？？？我是来破案的！", isMe: true },
+                { id: 5, user: "小李", text: "破案？我看你是来‘销赃’的吧 🌚", isMe: false },
+            ],
+            interrogation: [
+                { q: "案发时你在做什么？", a: "我在思考宇宙的尽头是不是铁岭。" },
+                { q: "你为什么嘴角有奶油？", a: "这是一种最新的保湿面霜，你不懂时尚。" },
+                { q: "看到可疑人员了吗？", a: "看到了，照镜子的时候看到的。" }
+            ],
+            finalLetter: `亲爱的郝聪明侦探：\n\n辛苦啦！\n这个案子是不是漏洞百出、嫌疑人极其不配合？\n那是因为——\n真正的“案件”，就是为你准备的。\n\n所有的“拙劣”证据，都是我们和你之间的记忆密码。\n你不是来破案的，你是来查收一份礼物的。\n\n生日快乐，我们永远的主角。`
+        };
+
+        const App = () => {
+            const [stage, setStage] = useState('intro'); // intro, evidence1, evidence2, evidence3, minigame, reveal, gallery
+            const [bgMusic, setBgMusic] = useState(false);
+
+            // 简单的音频播放模拟
+            const toggleMusic = () => setBgMusic(!bgMusic);
+
+            const renderStage = () => {
+                switch(stage) {
+                    case 'intro': return <IntroScreen onStart={() => setStage('brief')} />;
+                    case 'brief': return <BriefScreen onNext={() => setStage('evidence1')} />;
+                    case 'evidence1': return <Evidence1Screen onNext={() => setStage('evidence2')} />;
+                    case 'evidence2': return <Evidence2Screen onNext={() => setStage('evidence3')} />;
+                    case 'evidence3': return <Evidence3Screen onNext={() => setStage('minigame')} />;
+                    case 'minigame': return <MiniGameScreen onWin={() => setStage('pre-reveal')} />;
+                    case 'pre-reveal': return <PreRevealScreen onNext={() => setStage('reveal')} />;
+                    case 'reveal': return <RevealScreen onNext={() => setStage('gallery')} />;
+                    case 'gallery': return <GalleryScreen />;
+                    default: return <IntroScreen />;
+                }
+            };
+
+            return (
+                <div className="h-full w-full bg-gray-900 text-white relative flex flex-col">
+                    {/* 顶部状态栏模拟 */}
+                    <div className="h-12 bg-black flex items-center justify-between px-4 z-50 border-b border-gray-800">
+                        <div className="text-xs text-red-500 flex items-center gap-1 font-bold animate-pulse">
+                            <div className="w-2 h-2 rounded-full bg-red-500"></div> REC
+                        </div>
+                        <div className="text-sm font-bold text-gray-400">悬疑剧场 V1.0</div>
+                        <button onClick={toggleMusic} className="text-gray-400">
+                            {bgMusic ? <Pause size={16} /> : <Play size={16} />}
+                        </button>
+                    </div>
+
+                    {/* 主内容区 */}
+                    <div className="flex-1 relative overflow-hidden">
+                        {renderStage()}
+                    </div>
+
+                    {/* CRT 滤镜层 */}
+                    <div className="absolute inset-0 crt-overlay pointer-events-none z-50 mix-blend-overlay opacity-30"></div>
+                </div>
+            );
+        };
+
+        // 1. 开场动画
+        const IntroScreen = ({ onStart }) => {
+            return (
+                <div className="h-full flex flex-col items-center justify-center bg-red-900 p-6 text-center space-y-8 relative overflow-hidden">
+                    <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1628155930542-3c7a64e2c833?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80')] bg-cover opacity-20 bg-center"></div>
+                    <h1 className="text-5xl font-black retro-text text-yellow-400 transform -rotate-2 z-10 animate-bounce">
+                        年度<br/>悬疑大作
+                    </h1>
+                    <div className="bg-black/80 p-4 border-2 border-yellow-500 transform rotate-1 z-10 max-w-xs">
+                        <h2 className="text-2xl font-bold text-white mb-2">《谁动了我的蛋糕？》</h2>
+                        <p className="text-sm text-gray-300">主演：{GAME_DATA.friendName} 及 全体损友</p>
+                    </div>
+                    <button 
+                        onClick={onStart}
+                        className="z-10 bg-yellow-500 text-black font-black text-xl px-8 py-3 rounded shadow-[4px_4px_0px_0px_rgba(255,255,255,1)] hover:translate-y-1 hover:shadow-none transition-all active:scale-95"
+                    >
+                        开始调查
+                    </button>
+                    <p className="z-10 text-xs text-gray-400 mt-4 animate-pulse">佩戴耳机体验更佳（并没有）</p>
+                </div>
+            );
+        };
+
+        // 案情简介
+        const BriefScreen = ({ onNext }) => {
+            return (
+                <div className="h-full p-6 flex flex-col justify-center bg-gray-800">
+                    <div className="bg-gray-700 p-6 rounded-lg border-l-4 border-red-500 shadow-xl space-y-4">
+                        <div className="flex items-center gap-2 mb-2">
+                            <AlertTriangle className="text-red-500" />
+                            <h3 className="text-xl font-bold text-red-500">案件简报</h3>
+                        </div>
+                        <p>侦探 <span className="text-yellow-400 font-bold text-lg">{GAME_DATA.friendName}</span>：</p>
+                        <p className="leading-relaxed text-gray-300">
+                            好友小徐的生日派对上，珍藏的限量版蛋糕被人偷吃了一大口！现场一片狼藉...
+                        </p>
+                        <p className="text-sm text-gray-400 italic">现有证据：监控录像、聊天记录、嫌疑人供词。</p>
+                    </div>
+                    <button onClick={onNext} className="mt-8 w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded font-bold flex items-center justify-center gap-2">
+                        查看证据 1 <ChevronRight size={18} />
+                    </button>
+                </div>
+            );
+        }
+
+        // 2. 证据1：模糊监控 (点击清除)
+        const Evidence1Screen = ({ onNext }) => {
+            const [blur, setBlur] = useState(20);
+            const [revealed, setRevealed] = useState(false);
+
+            const handleClean = () => {
+                if (blur > 0) {
+                    setBlur(prev => Math.max(0, prev - 2));
+                } else {
+                    setRevealed(true);
+                }
+            };
+
+            return (
+                <div className="h-full flex flex-col p-4 bg-gray-900">
+                    <h3 className="text-lg font-bold text-blue-400 mb-4 flex items-center gap-2"><Camera size={20}/> 证据一：模糊监控</h3>
+                    <div className="flex-1 bg-black rounded-lg relative overflow-hidden border border-gray-700 flex flex-col items-center justify-center">
+                         {/* 替换这里的 src 为朋友的搞笑梗图 */}
+                        <img 
+                            src="https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80" 
+                            className="absolute inset-0 w-full h-full object-cover transition-all duration-100"
+                            style={{ filter: `blur(${blur}px)` }}
+                        />
+                        {!revealed ? (
+                            <button 
+                                onClick={handleClean}
+                                className="z-10 bg-white/20 backdrop-blur-sm border border-white/50 text-white px-6 py-2 rounded-full animate-pulse active:scale-90 transition-transform"
+                            >
+                                点击屏幕修复画质 ({Math.floor((20-blur)/20 * 100)}%)
+                            </button>
+                        ) : (
+                            <div className="z-10 bg-black/80 p-4 rounded text-center animate-shake">
+                                <p className="text-yellow-400 font-bold text-xl mb-2">这不就是你自己吗！</p>
+                                <p className="text-gray-400 text-sm">侦探吐槽：看来凶手很谨慎（笑）</p>
+                            </div>
+                        )}
+                    </div>
+                    {revealed && (
+                         <button onClick={onNext} className="mt-4 w-full bg-blue-600 text-white py-3 rounded font-bold">
+                            收集下一个证据
+                        </button>
+                    )}
+                </div>
+            );
+        };
+
+        // 3. 证据2：聊天记录
+        const Evidence2Screen = ({ onNext }) => {
+            return (
+                <div className="h-full flex flex-col bg-gray-100">
+                    <div className="bg-gray-200 p-3 shadow text-gray-800 font-bold flex items-center justify-between">
+                        <span>相亲相爱一家人(5)</span>
+                        <MessageCircle size={20} />
+                    </div>
+                    <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                        {GAME_DATA.chatLog.map(msg => (
+                            <div key={msg.id} className={`flex ${msg.isMe ? 'justify-end' : 'justify-start'}`}>
+                                {!msg.isMe && <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center text-xs text-white font-bold mr-2">{msg.user[0]}</div>}
+                                <div className={`max-w-[75%] p-3 rounded-lg text-sm shadow-sm ${msg.isMe ? 'bg-green-500 text-white' : 'bg-white text-gray-800'}`}>
+                                    {!msg.isMe && <div className="text-xs text-gray-400 mb-1">{msg.user}</div>}
+                                    {msg.text}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="p-4 bg-white border-t border-gray-200">
+                         <button onClick={onNext} className="w-full bg-gray-800 text-white py-3 rounded font-bold">
+                            这群人没救了，去审讯！
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        // 4. 证据3：审讯互动
+        const Evidence3Screen = ({ onNext }) => {
+            const [currentQ, setCurrentQ] = useState(0);
+
+            const handleAsk = () => {
+                // 模拟一个加载
+                if (currentQ < GAME_DATA.interrogation.length) {
+                    alert(`嫌疑人回答：\n"${GAME_DATA.interrogation[currentQ].a}"`);
+                    setCurrentQ(prev => prev + 1);
+                }
+            };
+
+            return (
+                <div className="h-full flex flex-col p-6 bg-gray-800 text-center">
+                    <div className="mb-6">
+                        <User size={64} className="mx-auto text-gray-500 mb-4 bg-gray-700 p-2 rounded-full" />
+                        <h2 className="text-2xl font-bold mb-2">嫌疑人：小李</h2>
+                        <p className="text-gray-400 text-sm">状态：胡言乱语中</p>
+                    </div>
+                    
+                    <div className="flex-1 space-y-3">
+                        <p className="text-left text-gray-400 text-xs mb-2">选择提问方向：</p>
+                        {GAME_DATA.interrogation.map((item, idx) => (
+                             <button 
+                                key={idx}
+                                disabled={idx !== currentQ}
+                                onClick={handleAsk}
+                                className={`w-full p-4 rounded text-left border transition-all ${
+                                    idx === currentQ 
+                                    ? 'bg-blue-900 border-blue-500 text-white hover:bg-blue-800' 
+                                    : idx < currentQ 
+                                        ? 'bg-gray-700 border-gray-700 text-gray-500 line-through' 
+                                        : 'bg-gray-800 border-gray-600 text-gray-600'
+                                }`}
+                            >
+                                {item.q}
+                            </button>
+                        ))}
+                    </div>
+
+                    {currentQ >= GAME_DATA.interrogation.length && (
+                         <div className="mt-4 animate-fade-in">
+                            <p className="text-yellow-400 mb-4 text-sm">嫌疑人说他的猫丢了，帮他找到猫才肯说真话！</p>
+                            <button onClick={onNext} className="w-full bg-yellow-600 text-white py-3 rounded font-bold">
+                                开启小游戏：找猫猫
+                            </button>
+                         </div>
+                    )}
+                </div>
+            );
+        };
+
+        // 5. 小游戏：找猫
+        const MiniGameScreen = ({ onWin }) => {
+            // 生成网格，只有一个是猫
+            const items = Array(24).fill('dog').map((_, i) => ({ id: i, type: 'dog' }));
+            const catIndex = Math.floor(Math.random() * 24);
+            items[catIndex].type = 'cat';
+
+            return (
+                <div className="h-full flex flex-col p-4 bg-orange-100 text-gray-800">
+                    <h3 className="text-center font-bold text-xl mb-4">找出嫌疑人的猫！</h3>
+                    <div className="grid grid-cols-4 gap-2 flex-1 content-start">
+                        {items.map((item) => (
+                            <button
+                                key={item.id}
+                                onClick={() => {
+                                    if (item.type === 'cat') {
+                                        alert("找到了！嫌疑人心理防线崩溃！");
+                                        onWin();
+                                    } else {
+                                        // 简单的震动反馈模拟
+                                        const btn = document.getElementById(`btn-${item.id}`);
+                                        if(btn) btn.classList.add('animate-shake');
+                                        setTimeout(()=>btn?.classList.remove('animate-shake'), 500);
+                                    }
+                                }}
+                                id={`btn-${item.id}`}
+                                className="aspect-square bg-white rounded-lg shadow flex items-center justify-center text-3xl hover:bg-orange-200 transition-colors"
+                            >
+                                {item.type === 'cat' ? <Cat className="text-orange-500" /> : '🐶'}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        // 6. 准备揭秘 (过渡)
+        const PreRevealScreen = ({ onNext }) => {
+            return (
+                <div className="h-full flex flex-col items-center justify-center bg-black space-y-6">
+                    <Fingerprint size={64} className="text-red-600 animate-pulse" />
+                    <h2 className="text-2xl font-bold text-white">碎片收集完毕</h2>
+                    <p className="text-gray-400">正在生成推理报告...</p>
+                    <div className="w-64 h-2 bg-gray-800 rounded overflow-hidden">
+                        <div className="h-full bg-red-600 animate-[width_3s_ease-in-out_forwards]" style={{width: '0%', animationName: 'grow', animationDuration: '3s', animationFillMode: 'forwards'}}></div>
+                    </div>
+                    <style>{`@keyframes grow { to { width: 100%; } }`}</style>
+                    <button onClick={onNext} className="mt-8 px-8 py-2 border border-red-500 text-red-500 rounded hover:bg-red-900 transition-colors opacity-0 animate-[fade-in_1s_delay-3s_forwards]" style={{animationDelay: '3s', animationFillMode: 'forwards'}}>
+                        查看真相
+                    </button>
+                </div>
+            )
+        }
+
+        // 7. 真相大白 (信件)
+        const RevealScreen = ({ onNext }) => {
+            const [text, setText] = useState('');
+            const fullText = GAME_DATA.finalLetter;
+
+            useEffect(() => {
+                let i = 0;
+                const timer = setInterval(() => {
+                    setText(fullText.slice(0, i));
+                    i++;
+                    if (i > fullText.length) clearInterval(timer);
+                }, 50);
+                return () => clearInterval(timer);
+            }, []);
+
+            return (
+                <div className="h-full flex flex-col p-8 bg-slate-900 overflow-y-auto">
+                    <div className="bg-white/10 p-6 rounded-lg backdrop-blur-md shadow-2xl border border-white/10 min-h-[60%]">
+                        <h2 className="text-2xl font-bold mb-6 text-yellow-400">真相档案</h2>
+                        <div className="whitespace-pre-wrap leading-relaxed text-gray-200 font-serif typing-cursor">
+                            {text}
+                        </div>
+                    </div>
+                    <button 
+                        onClick={onNext}
+                        className="mt-8 bg-gradient-to-r from-pink-500 to-purple-500 text-white font-bold py-4 rounded-full shadow-lg transform hover:scale-105 transition-transform"
+                    >
+                        领取你的礼物 <Gift className="inline ml-2" size={20} />
+                    </button>
+                </div>
+            );
+        };
+
+        // 8. 礼物画廊
+        const GalleryScreen = () => {
+            return (
+                <div className="h-full flex flex-col p-4 bg-gray-900 overflow-y-auto">
+                    <h2 className="text-xl font-bold text-center mb-6 text-pink-400">🎂 生日快乐 🎂</h2>
+                    
+                    {/* 罪证画廊 */}
+                    <div className="grid grid-cols-2 gap-4 mb-8">
+                        {[1,2,3,4].map(i => (
+                            <div key={i} className="aspect-square bg-gray-800 rounded-lg overflow-hidden relative group">
+                                <img src={`https://images.unsplash.com/photo-${1500000000000+i}?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80`} className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" />
+                                <div className="absolute bottom-0 left-0 right-0 bg-black/60 p-1 text-xs text-center text-white">
+                                    {['最可爱的瞬间', '黑历史.jpg', '永远的C位', '开心每一天'][i-1]}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    {/* 语音条模拟 */}
+                    <div className="space-y-3 mb-8">
+                        <h3 className="text-sm text-gray-400 font-bold">来自“同谋”的心声</h3>
+                        {['小李', '小甄'].map(name => (
+                            <div key={name} className="bg-gray-800 p-3 rounded-full flex items-center gap-3 active:bg-gray-700 cursor-pointer" onClick={() => alert("假装这里播放了语音：祝你生日快乐！")}>
+                                <div className="w-8 h-8 rounded-full bg-purple-500 flex items-center justify-center font-bold">{name[0]}</div>
+                                <div className="flex-1 flex items-center gap-2">
+                                    <Play size={16} fill="white" />
+                                    <div className="h-1 bg-gray-600 flex-1 rounded-full relative overflow-hidden">
+                                         <div className="absolute left-0 top-0 bottom-0 bg-purple-500 w-1/3"></div>
+                                    </div>
+                                    <span className="text-xs text-gray-400">10"</span>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    {/* 终极礼物 */}
+                    <div className="bg-gradient-to-br from-yellow-400 to-orange-500 p-6 rounded-xl text-gray-900 text-center shadow-xl transform rotate-1 mb-10">
+                        <div className="border-2 border-dashed border-gray-900 p-4 rounded-lg">
+                            <h3 className="font-black text-2xl mb-2">无限期饭票</h3>
+                            <p className="font-bold mb-4">凭此券可兑换大餐一顿</p>
+                            <div className="bg-white px-4 py-2 rounded font-mono text-xl tracking-widest inline-block">
+                                HBD-2024-LOVE
+                            </div>
+                            <p className="text-xs mt-2 opacity-70">有效期：一辈子</p>
+                        </div>
+                    </div>
+                    
+                    <div className="text-center text-gray-600 text-xs pb-4">
+                        Produced by You & AI
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
